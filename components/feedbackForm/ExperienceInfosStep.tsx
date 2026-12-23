@@ -65,7 +65,7 @@ const ExperienceInfosStep: React.FC<ExperienceInfosStepProps> = ({
     label: "Feedback comment",
     name: "authorComment",
     isRequired: true,
-    error: errors.companyName,
+    error: errors.authorComment,
   };
   useEffect(() => {
     if (isResetFields[2]) {

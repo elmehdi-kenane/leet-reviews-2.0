@@ -45,6 +45,9 @@ export default function RootLayout({
         <Suspense>
           <UserProvider>
             <ScrollContext.Provider value={{ scrollableRef }}>
+              <a href="#main-content" className="skip-link">
+                Skip to main content
+              </a>
               <Navbar />
               <div
                 ref={scrollableRef}
@@ -52,13 +55,16 @@ export default function RootLayout({
               >
                 <SideBar />
                 <BottomBar />
-                <div className="h-max w-full mt-[100px] max-md:mt-[150px] mb-[70px]">
+                <main
+                  id="main-content"
+                  className="h-max w-full mt-[100px] max-md:mt-[150px] mb-[70px]"
+                >
                   {React.isValidElement(children)
                     ? React.cloneElement(children as React.ReactElement, {
                         scrollableRef,
                       })
                     : children}
-                </div>
+                </main>
               </div>
             </ScrollContext.Provider>
           </UserProvider>
@@ -70,6 +76,7 @@ export default function RootLayout({
                 backgroundColor: "#141E46",
               },
             }}
+            containerStyle={{ zIndex: 200 }}
           />
         </Suspense>
       </body>

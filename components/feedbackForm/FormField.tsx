@@ -26,6 +26,7 @@ export const FormInputField: React.FC<FormInputFieldProps> = ({
   trustScore,
   isRequired,
   setTrustScore,
+  error,
 }) => {
   let result;
   let previewFileURL = null;
@@ -171,8 +172,10 @@ export const FormInputField: React.FC<FormInputFieldProps> = ({
   };
 
   const inputId = `${inputName}-input`;
+  const errorId = `${inputName}-error`;
   const inputMaxLength = 40;
   const authorCommentMaxLength = 250;
+  const errorMessage = error?.message || (error ? `${label} is required.` : "");
 
   return (
     <div className="text-secondary flex flex-col w-[70%]">
@@ -194,7 +197,9 @@ export const FormInputField: React.FC<FormInputFieldProps> = ({
             placeholder={placeholder}
             value={input as string}
             onChange={(e) => handleInputChange(e, type)}
-            className={`p-3 bg-transparent border-2 border-secondary w-full rounded-2xl h-[55px] focus:outline-none focus:border-primary hover:outline-none hover:border-primary max-h-[200px] min-h-[55px]`}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? errorId : undefined}
+            className={`p-3 bg-transparent border-2 border-secondary w-full rounded-2xl h-[55px] focus:border-primary hover:border-primary max-h-[200px] min-h-[55px]`}
           />
         ) : type === "file" ? (
           <input
@@ -208,7 +213,9 @@ export const FormInputField: React.FC<FormInputFieldProps> = ({
             }}
             type={type}
             placeholder={placeholder}
-            className={`p-3 bg-transparent border-2 border-secondary w-full rounded-2xl h-[55px] border-dashed focus:outline-none focus:border-primary hover:outline-none hover:border-primary`}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? errorId : undefined}
+            className={`p-3 bg-transparent border-2 border-secondary w-full rounded-2xl h-[55px] border-dashed focus:border-primary hover:border-primary`}
             onChange={(e) => handleInputChange(e, type)}
           />
         ) : (
@@ -230,7 +237,9 @@ export const FormInputField: React.FC<FormInputFieldProps> = ({
                 }, 150);
                 onBlur;
               }}
-              className={`p-3 bg-transparent border-2 border-secondary w-full rounded-2xl h-[55px] focus:outline-none focus:border-primary hover:outline-none hover:border-primary`}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? errorId : undefined}
+              className={`p-3 bg-transparent border-2 border-secondary w-full rounded-2xl h-[55px] focus:border-primary hover:border-primary`}
               onChange={(e) => {
                 handleInputChange(e, type);
               }}
@@ -250,6 +259,7 @@ export const FormInputField: React.FC<FormInputFieldProps> = ({
                           return (
                             <button
                               key={index}
+                              aria-pressed={selectedLocation === item.formatted}
                               className={`w-full min-h-[50%] rounded-lg italic border border-secondary hover:bg-secondary hover:text-neutral ${selectedLocation === item.formatted ? "bg-secondary text-neutral" : "text-secondary"}`}
                               onClick={(e) => {
                                 setSelectedLocation(item.formatted);
@@ -291,6 +301,11 @@ export const FormInputField: React.FC<FormInputFieldProps> = ({
           </div>
         )}
       </div>
+      {error && (
+        <p id={errorId} className="text-red-600 text-sm mt-1" role="alert">
+          {errorMessage}
+        </p>
+      )}
     </div>
   );
 };
@@ -312,6 +327,7 @@ export const FormSelectOptionField = <
   isRequired,
   currentStep,
   watch,
+  error,
 }: FormSelectFieldProps<T>) => {
   const result = watch(name);
   const [selected, setSelected] = useState<
@@ -321,6 +337,14 @@ export const FormSelectOptionField = <
     setSelected(typeof result === "object" ? result.name : result);
   }, [result]);
   const selectId = `${name}-select`;
+  const errorId = `${name}-error`;
+  const experienceRateLabels = [
+    "Very poor",
+    "Poor",
+    "Average",
+    "Good",
+    "Excellent",
+  ];
   const handleSelect = (value: T) => {
     if (
       name === "feedbackType" &&
@@ -368,27 +392,46 @@ export const FormSelectOptionField = <
       className={`${currentStep === 1 ? "w-full" : "w-[70%]"} text-secondary`}
     >
       {currentStep !== 1 && (
-        <label htmlFor={selectId} className="font-semibold">
+        <label
+          id={`${selectId}-label`}
+          htmlFor={`${selectId}-value`}
+          className="font-semibold"
+        >
           {label}
           {isRequired && <span className="text-red-600">*</span>}
         </label>
       )}
       <div
         className={`flex gap-4 ${currentStep === 1 && "flex-col"} w-full items-center justify-between flex-wrap`}
+        role="group"
+        aria-labelledby={currentStep !== 1 ? `${selectId}-label` : selectId}
       >
+        {currentStep === 1 && (
+          <p id={selectId} className="sr-only">
+            {label}
+          </p>
+        )}
         <input
-          id={selectId}
+          id={`${selectId}-value`}
           type="hidden"
           {...register(name, {
             required: isRequired === true ? label : false,
           })}
         />
         {types.map((type, index) => {
+          const optionValue = typeof type === "object" ? type.name : type;
+          const isSelected = selected === optionValue;
+          const optionLabel =
+            currentStep === 4
+              ? experienceRateLabels[index]
+              : String(optionValue);
           return (
             <button
               type="button"
               key={index}
-              className={`flex items-center gap-3 text-secondary ${currentStep === 4 ? "p-2 max-w-max" : "p-3"} border-2 border-secondary ${selected === (typeof type === "object" ? type.name : type) ? "bg-secondary text-neutral" : "bg-transparent"} ${currentStep === 1 ? "w-[80%] bg-transparent h-28 border-2 border-secondary rounded-[30px] text-secondary" : `rounded-[15px]`}`}
+              aria-pressed={isSelected}
+              aria-label={optionLabel}
+              className={`flex items-center gap-3 text-secondary ${currentStep === 4 ? "p-2 max-w-max" : "p-3"} border-2 border-secondary ${isSelected ? "bg-secondary text-neutral" : "bg-transparent"} ${currentStep === 1 ? "w-[80%] bg-transparent h-28 border-2 border-secondary rounded-[30px] text-secondary" : `rounded-[15px]`}`}
               style={
                 currentStep !== 1
                   ? { width: `${90 / types.length}%`, minWidth: "max-content" }
@@ -400,7 +443,7 @@ export const FormSelectOptionField = <
                 <>
                   <div className="min-w-[23px] w-[23px] h-[23px] border-2 border-secondary rounded-full flex justify-center items-center mr-3">
                     <div
-                      className={`min-w-[15px] w-[15px] h-[15px] ${selected === (typeof type === "object" ? type.name : type) ? "bg-secondary" : "bg-transparent"} rounded-full`}
+                      className={`min-w-[15px] w-[15px] h-[15px] ${isSelected ? "bg-secondary" : "bg-transparent"} rounded-full`}
                     ></div>
                   </div>
                   <Image
@@ -408,7 +451,7 @@ export const FormSelectOptionField = <
                     src={index === 0 ? PublicIcon : AnonymousIcon}
                     height={55}
                     width={55}
-                    alt={index === 0 ? PublicIcon : AnonymousIcon}
+                    alt=""
                   ></Image>
                 </>
               )}
@@ -425,17 +468,11 @@ export const FormSelectOptionField = <
                     }
                     height={30}
                     width={30}
-                    alt={
-                      typeof type === "string"
-                        ? selected === type
-                          ? `${experienceRateType[index]}Light.svg`
-                          : `${experienceRateType[index]}.svg`
-                        : ""
-                    }
+                    alt=""
                   ></Image>
                 ) : (
                   <p
-                    className={`${currentStep === 1 ? "font-semibold text-start" : ""} font-semibold ${currentStep !== 1 && selected === (typeof type === "object" ? type.name : type) && "text-neutral"}`}
+                    className={`${currentStep === 1 ? "font-semibold text-start" : ""} font-semibold ${currentStep !== 1 && isSelected && "text-neutral"}`}
                   >
                     {typeof type === "object" ? type.name : type}
                   </p>
@@ -461,6 +498,11 @@ export const FormSelectOptionField = <
           );
         })}
       </div>
+      {error && (
+        <p id={errorId} className="text-red-600 text-sm mt-1" role="alert">
+          {error.message || `${label} is required.`}
+        </p>
+      )}
     </div>
   );
 };

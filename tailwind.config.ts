@@ -11,6 +11,7 @@ const config: Config = {
     extend: {
       colors: {
         primary: "#41B06E",
+        primaryStrong: "#318453",
         secondary: "#141E46",
         accent: "#8DECB4",
         neutral: "#FFFFFF",

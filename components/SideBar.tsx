@@ -24,12 +24,6 @@ const SideBar = () => {
       text: "Home",
       link: "/home",
     },
-    // {
-    //   icon: heartIcon,
-    //   iconFilled: heartFilledIcon,
-    //   text: "Favorites",
-    //   link: "/favorites",
-    // },
     {
       icon: notificationIcon,
       iconFilled: notificationFilledIcon,
@@ -94,41 +88,51 @@ const SideBar = () => {
   }, [fullPath, userInfo?.id, buttons]);
 
   return (
-    <div className="max-lg:hidden select-none flex flex-col items-center gap-3 fixed z-[100] w-[60px] py-2 mt-[100px] bg-neutral rounded-xl rounded-l-none border border-quaternary border-l-0">
+    <nav
+      aria-label="Primary"
+      className="max-lg:hidden select-none flex flex-col items-center gap-3 fixed z-[100] w-[60px] py-2 mt-[100px] bg-neutral rounded-xl rounded-l-none border border-quaternary border-l-0"
+    >
       {buttons.map((item, index) => {
+        const isSelected = selected === item.text;
         return (
           <Link
             key={index}
             href={item.link === "/profile" ? `/profile` : item.link}
-            className={`w-full flex items-center justify-center`}
+            aria-current={isSelected ? "page" : undefined}
+            aria-label={
+              item.text === "Notifications" && hasNewNotifications
+                ? "Notifications, new"
+                : item.text
+            }
+            className={`w-full flex items-center justify-center min-h-[48px]`}
+            onClick={() => {
+              setSelected(item.text);
+            }}
           >
-            <button
+            <span
               className={`flex items-center rounded-xl gap-1 relative border-2 border-transparent hover:border-secondary ${
-                selected === item.text && "bg-secondary"
-              } w-[80%] h-[48px] p-2`}
-              onClick={() => {
-                setSelected(item.text);
-              }}
+                isSelected && "bg-secondary"
+              } w-[80%] min-w-[48px] h-[48px] p-2`}
             >
               <Image
-                src={selected === item.text ? item.iconFilled : item.icon}
-                alt={item.text}
+                src={isSelected ? item.iconFilled : item.icon}
+                alt=""
                 width={30}
                 height={30}
                 className="mx-auto w-full h-full"
               ></Image>
               {item.text === "Notifications" && (
-                <div
-                  className={`p-1 ${hasNewNotifications === true ? "bg-[red]" : "bg-primary"} text-neutral absolute rounded-md text-[7px] left-5 top-5`}
+                <span
+                  className={`px-1.5 py-0.5 ${hasNewNotifications === true ? "bg-[#b91c1c]" : "bg-primaryStrong"} text-neutral absolute rounded-md text-[11px] leading-none font-semibold left-4 top-4`}
                 >
                   NEW
-                </div>
+                </span>
               )}
-            </button>
+            </span>
           </Link>
         );
       })}
-    </div>
+    </nav>
   );
 };
 

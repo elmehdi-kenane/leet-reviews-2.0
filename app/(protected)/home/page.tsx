@@ -24,12 +24,16 @@ export default function Home() {
     MOST_DISCUSSED,
   }
   const [selectedFilter, setSelectedFilter] = useState<filters>(filters.NEW);
+  const [loadError, setLoadError] = useState("");
   useEffect(() => {
     const getFeedbacks = async () => {
       try {
         const response = await fetch("/api/feedback/get");
+        if (!response.ok) {
+          throw new Error("Failed to fetch feedbacks");
+        }
         const responseData = await response.json();
-        userContext.setFeedbacks(responseData.feedbacks);
+        userContext.setFeedbacks(responseData.feedbacks ?? []);
         if (feedbackId) {
           const expandedFeedback = responseData.feedbacks.filter(
             (feedback: FeedbackInterface) => feedback.id === feedbackId,
@@ -44,6 +48,8 @@ export default function Home() {
         setLoading(false);
       } catch (error) {
         console.error("Error fetching feedbacks:", error);
+        setLoadError("Feedback could not be loaded. Try again later.");
+        setLoading(false);
       }
     };
     getFeedbacks();
@@ -73,11 +79,33 @@ export default function Home() {
     },
   ];
 
+  const visibleFeedbacks =
+    selectedFilter === filters.NEW
+      ? userContext.feedbacks
+      : selectedFilter === filters.POPULAR
+        ? userContext.feedbacks.slice().sort((a, b) => {
+            const votesA = a.votes.length;
+            const votesB = b.votes.length;
+            return votesB - votesA;
+          })
+        : userContext.feedbacks.slice().sort((a, b) => {
+            const commentsA = a.comments.length;
+            const commentsB = b.comments.length;
+            return commentsB - commentsA;
+          });
+
   return (
     <div className={`w-full h-max`}>
+      <h1 className="sr-only">Workplace feedback</h1>
       <div className="w-full flex flex-col items-center pl-[6px] h-max mb-5">
-        <div className="h-max w-[100%] max-md:w-[90%] max-w-[850px] flex gap-3 overflow-auto">
+        <h2 className="sr-only">Filter feedback</h2>
+        <div
+          className="h-max w-[100%] max-md:w-[90%] max-w-[850px] flex gap-3 overflow-auto"
+          role="group"
+          aria-label="Filter feedback"
+        >
           {feedbacksFilterOptions.map((item) => {
+            const isSelected = selectedFilter === item.type;
             return (
               <CustomizedTooltip
                 placement="bottom"
@@ -86,12 +114,15 @@ export default function Home() {
                 arrow
               >
                 <button
-                  className={`p-3 min-w-[95px] ${selectedFilter === item.type ? "bg-primary" : ""} max-md:min-w-max border-2 border-neutral rounded-2xl font-semibold flex justify-center gap-2`}
+                  type="button"
+                  aria-pressed={isSelected}
+                  aria-label={`${item.text}. ${item.description}`}
+                  className={`p-3 min-w-[95px] ${isSelected ? "bg-primaryStrong" : ""} max-md:min-w-max border-2 border-neutral rounded-2xl font-semibold flex justify-center gap-2`}
                   onClick={() => setSelectedFilter(item.type)}
                 >
                   <Image
                     src={item.icon}
-                    alt={item.icon}
+                    alt=""
                     width={item.iconSize}
                     height={item.iconSize}
                   />
@@ -107,6 +138,13 @@ export default function Home() {
         <button>connect with discord</button>
       </Link>
       <DisplayAccounts></DisplayAccounts> */}
+      <div className="sr-only" role="status" aria-live="polite">
+        {loading
+          ? "Loading feedback"
+          : loadError
+            ? loadError
+            : `${visibleFeedbacks.length} feedback ${visibleFeedbacks.length === 1 ? "item" : "items"} shown`}
+      </div>
       {loading ? (
         <div className="w-full flex flex-col items-center pl-[6px] h-max">
           <FeedbackCardSkeleton></FeedbackCardSkeleton>
@@ -117,38 +155,19 @@ export default function Home() {
           <FeedbackCardSkeleton></FeedbackCardSkeleton>
           <FeedbackCardSkeleton></FeedbackCardSkeleton>
         </div>
+      ) : loadError ? (
+        <p className="w-full text-center text-neutral px-4" role="alert">
+          {loadError}
+        </p>
+      ) : visibleFeedbacks.length === 0 ? (
+        <p className="w-full text-center text-neutral px-4">
+          No feedback to show yet.
+        </p>
       ) : (
         <div className="w-full flex flex-col items-center pl-[6px] h-max">
-          {selectedFilter === filters.NEW
-            ? userContext.feedbacks.map((feedback) => {
-                return (
-                  <FeedbackCard
-                    feedback={feedback}
-                    key={feedback.id}
-                  ></FeedbackCard>
-                );
-              })
-            : selectedFilter === filters.POPULAR
-              ? userContext.feedbacks
-                  .slice()
-                  .sort((a, b) => {
-                    const votesA = a.votes.length;
-                    const votesB = b.votes.length;
-                    return votesB - votesA;
-                  })
-                  .map((feedback) => (
-                    <FeedbackCard feedback={feedback} key={feedback.id} />
-                  ))
-              : userContext.feedbacks
-                  .slice()
-                  .sort((a, b) => {
-                    const commentsA = a.comments.length;
-                    const commentsB = b.comments.length;
-                    return commentsB - commentsA;
-                  })
-                  .map((feedback) => (
-                    <FeedbackCard feedback={feedback} key={feedback.id} />
-                  ))}
+          {visibleFeedbacks.map((feedback) => (
+            <FeedbackCard feedback={feedback} key={feedback.id} />
+          ))}
         </div>
       )}
     </div>

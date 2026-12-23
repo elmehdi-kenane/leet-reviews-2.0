@@ -10,6 +10,7 @@ import { debounce } from "lodash";
 import { UserContext } from "@/context/UserContext";
 import FeedbackForm from "./feedbackForm/FeedbackForm";
 import logoIcon from "@/public/logoIcon.svg";
+import { useModalFocus } from "@/hooks/useModalFocus";
 
 const Navbar = () => {
   const [isSearchInputOnFocus, setIsSearchInputOnFocus] = useState(false);
@@ -26,6 +27,8 @@ const Navbar = () => {
   const [buttonCreateFeedbackPosition, setButtonCreateFeedbackPosition] =
     useState({ top: 0, left: 0 });
   const buttonCreateFeedbackRef = useRef<HTMLButtonElement>(null);
+  const feedbackFormDialogRef = useRef<HTMLDivElement>(null);
+  const accountMenuButtonRef = useRef<HTMLButtonElement>(null);
   const [isClosingFeedbackForm, setIsClosingFeedbackForm] = useState(false);
   type searchResultType = {
     id: string;
@@ -61,11 +64,16 @@ const Navbar = () => {
   const fetchSearchResult = async (searchTerm: string) => {
     const cleanedInput = searchTerm.trim();
     if (cleanedInput === "") return;
-    const response = await fetch(
-      `/api/search/entities?searchTerm=${cleanedInput}`,
-    );
-    const responseData = await response.json();
-    setSearchResults(responseData.results);
+    try {
+      const response = await fetch(
+        `/api/search/entities?searchTerm=${cleanedInput}`,
+      );
+      const responseData = await response.json();
+      setSearchResults(responseData.results ?? []);
+    } catch (error) {
+      console.error("Error searching users:", error);
+      setSearchResults([]);
+    }
   };
   const delay = 300;
   const debouncedSearch = useCallback(debounce(fetchSearchResult, delay), []);
@@ -77,10 +85,7 @@ const Navbar = () => {
 
   const router = useRouter();
   const userContext = useContext(UserContext);
-  if (!userContext) {
-    return <div>user Context undefined</div>;
-  }
-  const { userInfo } = userContext;
+  const userInfo = userContext?.userInfo;
   const handleLogout = async () => {
     try {
       const response = await fetch("/api/auth/logout", {
@@ -107,6 +112,37 @@ const Navbar = () => {
     }
     setIsFeedbackFormOpen(true);
   };
+
+  const handleCloseFeedbackForm = () => {
+    setIsClosingFeedbackForm(true);
+    setTimeout(() => {
+      setIsClosingFeedbackForm(false);
+      setIsFeedbackFormOpen(false);
+    }, 300);
+  };
+
+  useModalFocus({
+    isOpen: isFeedbackFormOpen,
+    containerRef: feedbackFormDialogRef,
+    onClose: handleCloseFeedbackForm,
+    restoreFocusRef: buttonCreateFeedbackRef,
+  });
+
+  useEffect(() => {
+    if (!isDropDownOpen) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsDropDownOpen(false);
+        accountMenuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [isDropDownOpen]);
+
+  if (!userContext) {
+    return <div>user Context undefined</div>;
+  }
 
   const dropDownButtons = [
     {
@@ -168,21 +204,89 @@ const Navbar = () => {
 
   const avatar = userInfo?.avatar || "/default_avatar.jpg";
   const inputMaxLength = 30;
+  const searchStatusMessage =
+    searchInputValue === ""
+      ? "Search for users"
+      : searchResults === null
+        ? "Searching"
+        : !searchResults || searchResults.length === 0
+          ? `No results found for ${searchInputValue}`
+          : `${searchResults.length} user ${searchResults.length === 1 ? "result" : "results"} found`;
+
+  const renderSearchResults = (onSelect: () => void) => {
+    if (searchInputValue === "") {
+      return <p className="font-semibold m-auto w-max">Search For Users</p>;
+    }
+    if (searchResults === null) {
+      return <p className="font-semibold m-auto w-max">Searching...</p>;
+    }
+    if (!searchResults || searchResults.length === 0) {
+      return (
+        <p className="font-normal m-auto w-max text-center">
+          results with `
+          <span className="font-semibold">{searchInputValue}</span>` not found
+        </p>
+      );
+    }
+    return (
+      <ul className="font-medium m-auto w-full flex flex-col gap-2 max-h-[300px] overflow-auto dark-scroll list-none p-0 m-0 bg-transparent">
+        {searchResults.map((item) => {
+          return (
+            <li key={item.username}>
+              <button
+                type="button"
+                onClick={() => {
+                  router.push(`/profile?userId=${item.id}`);
+                  onSelect();
+                }}
+                className="flex w-full hover:bg-secondary items-center hover:text-neutral p-2 rounded-lg gap-2 cursor-pointer text-left"
+              >
+                <Image
+                  src={item.avatar}
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="rounded-full max-h-[40px] border-2 border-primary"
+                ></Image>
+                <span className="flex flex-col">
+                  <span className="font-semibold">{item.name}</span>
+                  <span className="font-normal text-[12px]">
+                    {item.username}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
+
   return (
-    <div
+    <header
       className={`${isHidden === true ? "hidden" : ""} bg-secondary fixed flex flex-wrap justify-center w-[99.3%] max-md:w-[97.8%] pl-[7px] z-[10]`}
     >
       {(isSearchInputOnFocus === true || isSearchBarMobileOpen === true) && (
-        <div className="w-full h-screen absolute bg-secondary/30 backdrop-blur-sm"></div>
+        <div
+          className="w-full h-screen absolute bg-secondary/30 backdrop-blur-sm"
+          aria-hidden="true"
+        ></div>
       )}
-      <div className="w-full max-w-[850px] max-md:mx-2 flex items-center gap-3 max-md:gap-1 min-w-max my-3">
-        <Link href={"/home"} className="mr-11 max-md:mr-auto">
+      <nav
+        aria-label="Header"
+        className="w-full max-w-[850px] max-md:mx-2 flex items-center gap-3 max-md:gap-1 min-w-max my-3"
+      >
+        <Link
+          href={"/home"}
+          className="mr-11 max-md:mr-auto"
+          aria-label="Leet Reviews home"
+        >
           <Image
             className="min-w-[9px] w-[50px] h-[50px] select-none"
             src={logoIcon}
             height={50}
             width={50}
-            alt={logoIcon}
+            alt=""
           ></Image>
         </Link>
         {/* search-desktop-screen */}
@@ -193,6 +297,8 @@ const Navbar = () => {
           ref={searchBarRef}
         >
           <button
+            type="button"
+            aria-label="Focus search"
             onClick={() => {
               handleFocusInput(inputDesktopRef);
             }}
@@ -203,90 +309,61 @@ const Navbar = () => {
                   ? "/searchGreen.svg"
                   : "/searchWhite.svg"
               }`}
-              alt={`${
-                isSearchInputOnFocus === true
-                  ? "/searchGreen.svg"
-                  : "/searchWhite.svg"
-              }`}
+              alt=""
               width={30}
               height={30}
               className=" select-none"
             ></Image>
           </button>
+          <label htmlFor="desktop-user-search" className="sr-only">
+            Search users
+          </label>
           <input
+            id="desktop-user-search"
             maxLength={inputMaxLength}
             onFocus={() => setIsSearchInputOnFocus(true)}
-            // onBlur={() => setIsSearchInputOnFocus(false)}
             ref={inputDesktopRef}
             placeholder="Search"
             onChange={handleSearchChange}
             value={searchInputValue}
-            className="outline-none w-full bg-transparent text-neutral font-medium ml-2"
+            autoComplete="off"
+            className="w-full bg-transparent text-neutral font-medium ml-2"
           />
-          <button
-            onClick={() => {
-              setSearchInputValue("");
-              handleFocusInput(inputDesktopRef);
-            }}
-          >
-            <Image
-              src={"/circleCross.svg"}
-              alt="circleCross.svg"
-              width={35}
-              height={35}
-              className={`rounded-full mr-1 select-none ${searchInputValue === "" ? "hidden" : ""}`}
-            ></Image>
-          </button>
+          {searchInputValue !== "" && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setSearchInputValue("");
+                handleFocusInput(inputDesktopRef);
+              }}
+            >
+              <Image
+                src={"/circleCross.svg"}
+                alt=""
+                width={35}
+                height={35}
+                className="rounded-full mr-1 select-none"
+              ></Image>
+            </button>
+          )}
           {isSearchInputOnFocus === true && (
             <div
               ref={searchResultsRef}
               className="absolute font-SpaceGrotesk top-14 w-[100.7%] ml-[-2px] bg-neutral left-0 rounded-xl min-h-16 p-1 border-2 border-primary text-secondary flex"
             >
-              {searchInputValue === "" ? (
-                <p className="font-semibold m-auto w-max">Search For Users</p>
-              ) : searchResults === null ? (
-                <p className="font-semibold m-auto w-max">Searching...</p>
-              ) : searchResults.length === 0 ? (
-                <p className="font-normal m-auto w-max text-center">
-                  results with `
-                  <span className="font-semibold">{searchInputValue}</span>` not
-                  found
-                </p>
-              ) : (
-                <div className="font-medium m-auto w-full flex flex-col gap-2 max-h-[300px] overflow-auto dark-scroll">
-                  {searchResults.map((item) => {
-                    return (
-                      <div
-                        key={item.username}
-                        onClick={() => {
-                          router.push(`/profile?userId=${item.id}`);
-                          setIsSearchInputOnFocus(false);
-                        }}
-                        className="flex w-full hover:bg-secondary items-center hover:text-neutral p-2 rounded-lg gap-2 cursor-pointer"
-                      >
-                        <Image
-                          src={item.avatar}
-                          alt={item.avatar}
-                          width={40}
-                          height={40}
-                          className="rounded-full max-h-[40px] border-2 border-primary"
-                        ></Image>
-                        <div className="flex flex-col">
-                          <p className="font-semibold">{item.name}</p>
-                          <p className="font-normal text-[12px]">
-                            {item.username}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              <div className="sr-only" role="status" aria-live="polite">
+                {searchStatusMessage}
+              </div>
+              {renderSearchResults(() => setIsSearchInputOnFocus(false))}
             </div>
           )}
         </div>
         {/* search-mobile-screen */}
         <button
+          type="button"
+          aria-label="Open search"
+          aria-expanded={isSearchBarMobileOpen}
           className={`md:hidden flex justify-center items-center border-2 ${isSearchBarMobileOpen === true ? "border-primary" : "border-neutral"} w-[50px] h-[50px] rounded-xl`}
           ref={searchButtonRef}
           onClick={() => {
@@ -300,18 +377,15 @@ const Navbar = () => {
                 ? "/searchGreen.svg"
                 : "/searchWhite.svg"
             }`}
-            alt={`${
-              isSearchBarMobileOpen === true
-                ? "/searchGreen.svg"
-                : "/searchWhite.svg"
-            }`}
+            alt=""
             width={30}
             height={30}
             className=" select-none"
           ></Image>
         </button>
         <button
-          className={`font-SpaceGrotesk ${isFeedbackFormOpen === true ? "" : ""} select-none max-md:text-sm h-[50px] bg-primary px-4 max-md:px-2 rounded-xl font-semibold text-neutral`}
+          type="button"
+          className={`font-SpaceGrotesk ${isFeedbackFormOpen === true ? "" : ""} select-none max-md:text-sm h-[50px] bg-primaryStrong px-4 max-md:px-2 rounded-xl font-semibold text-neutral`}
           ref={buttonCreateFeedbackRef}
           onClick={handleOpenFeedbackForm}
         >
@@ -322,6 +396,11 @@ const Navbar = () => {
           ref={DropDownRef}
         >
           <button
+            type="button"
+            ref={accountMenuButtonRef}
+            aria-label="Account menu"
+            aria-expanded={isDropDownOpen}
+            aria-controls="account-menu"
             className={`border-[3px] ${isDropDownOpen === true ? "border-primary" : "border-neutral"} w-[53px] h-[53px] rounded-full flex justify-center items-center`}
             onClick={() => {
               setIsDropDownOpen(!isDropDownOpen);
@@ -329,20 +408,24 @@ const Navbar = () => {
           >
             <Image
               src={avatar as string}
-              alt="profile"
+              alt=""
               width={60}
               height={60}
               className="rounded-full max-h-[47px] max-w-[47px]"
             ></Image>
           </button>
           {isDropDownOpen && (
-            <div className="border border-neutral bg-secondary w-max h-max p-1 rounded-xl absolute mt-[60px] z-[110]">
+            <div
+              id="account-menu"
+              className="border border-neutral bg-secondary w-max h-max p-1 rounded-xl absolute mt-[60px] z-[110]"
+            >
               <div className="flex flex-col justify-start bg-secondary w-[120px] min-w-max rounded-xl gap-1 py-2 px-2">
                 {dropDownButtons.map((item) => {
                   return (
                     <button
+                      type="button"
                       key={item.id}
-                      className="flex gap-1 items-center text-white hover:bg-primary rounded-lg w-full h-full py-1 px-1 pr-3"
+                      className="flex gap-1 items-center text-white hover:bg-primaryStrong rounded-lg w-full h-full py-1 px-1 pr-3"
                       onClick={() => {
                         setIsDropDownOpen(false);
                         item.onClick !== undefined && item.onClick();
@@ -351,7 +434,7 @@ const Navbar = () => {
                     >
                       <Image
                         src={item.icon}
-                        alt={item.icon}
+                        alt=""
                         width={30}
                         height={30}
                         className="rounded-full"
@@ -365,35 +448,28 @@ const Navbar = () => {
               <div className="bg-secondary w-full flex flex-col p-2 items-center justify-between mt-1 rounded-md">
                 <a
                   href="https://discord.gg/8QwaqaS8"
-                  className="w-[100%] flex items-center py-1 px-1 pr-3 hover:bg-primary mx-auto gap-2 rounded-md"
+                  className="w-[100%] flex items-center py-1 px-1 pr-3 hover:bg-primaryStrong mx-auto gap-2 rounded-md"
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
                   <Image
                     src={"/discord.svg"}
-                    alt={"/discord.svg"}
+                    alt=""
                     width={25}
                     height={25}
                     className=""
                   ></Image>
                   Join Us
+                  <span className="sr-only">
+                    {" "}
+                    on Discord, opens in a new tab
+                  </span>
                 </a>
-                {/* <div className="w-[1px] h-[25px] bg-[white]"></div>
-                <a
-                  className="w-[30%] h-[80%] flex items-center justify-center p-1 hover:bg-primary mx-auto rounded-md"
-                  href="https://github.com/yel-aziz/Reviews-Leet"
-                >
-                  <Image
-                    src={"/brand-github.svg"}
-                    alt={"/brand-github.svg"}
-                    width={20}
-                    height={20}
-                    className=""
-                  ></Image>
-                </a> */}
               </div>
             </div>
           )}
         </div>
-      </div>
+      </nav>
       <div
         ref={searchBarRef}
         className={`md:hidden ${isSearchBarMobileOpen === false && "hidden"} top-20 absolute w-[97%] flex flex-col gap-2`}
@@ -401,79 +477,61 @@ const Navbar = () => {
         <div
           className={`md:hidden ${isSearchBarMobileOpen === false && "hidden"} flex rounded-xl pl-2 h-[60px] bg-secondary w-full border-2 border-primary hover:border-2 hover:border-primary`}
         >
+          <label htmlFor="mobile-user-search" className="sr-only">
+            Search users
+          </label>
           <input
+            id="mobile-user-search"
             maxLength={inputMaxLength}
             placeholder="Search"
             onChange={handleSearchChange}
             value={searchInputValue}
-            className="outline-none w-full bg-transparent text-neutral font-medium ml-2"
+            autoComplete="off"
+            className="w-full bg-transparent text-neutral font-medium ml-2"
             ref={inputMobileRef}
           />
-          <button
-            onClick={() => {
-              setSearchInputValue("");
-              handleFocusInput(inputMobileRef);
-            }}
-          >
-            <Image
-              src={"/circleCross.svg"}
-              alt="circleCross.svg"
-              width={35}
-              height={35}
-              className={`rounded-full mr-1 ${searchInputValue === "" ? "hidden" : ""}`}
-            ></Image>
-          </button>
+          {searchInputValue !== "" && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setSearchInputValue("");
+                handleFocusInput(inputMobileRef);
+              }}
+            >
+              <Image
+                src={"/circleCross.svg"}
+                alt=""
+                width={35}
+                height={35}
+                className="rounded-full mr-1"
+              ></Image>
+            </button>
+          )}
         </div>
         {isSearchBarMobileOpen === true && (
           <div
             ref={searchResultsRef}
             className="font-SpaceGrotesk bg-neutral rounded-xl min-h-16 p-1 border-2 border-primary text-secondary flex"
           >
-            {searchInputValue === "" ? (
-              <p className="font-semibold m-auto w-max">Search For Users</p>
-            ) : searchResults === null ? (
-              <p className="font-semibold m-auto w-max">Searching...</p>
-            ) : searchResults.length === 0 ? (
-              <p className="font-normal m-auto w-max text-center">
-                results with `
-                <span className="font-semibold">{searchInputValue}</span>` not
-                found
-              </p>
-            ) : (
-              <div className="font-medium m-auto w-full flex flex-col gap-2 max-h-[300px] overflow-auto dark-scroll">
-                {searchResults.map((item) => {
-                  return (
-                    <div
-                      key={item.username}
-                      onClick={() => {
-                        router.push(`/profile?userId=${item.id}`);
-                        setIsSearchInputOnFocus(false);
-                      }}
-                      className="flex w-full hover:bg-secondary items-center hover:text-neutral p-2 rounded-lg gap-2 cursor-pointer"
-                    >
-                      <Image
-                        src={item.avatar}
-                        alt={item.avatar}
-                        width={40}
-                        height={40}
-                        className="rounded-full max-h-[40px] border-2 border-primary"
-                      ></Image>
-                      <div className="flex flex-col">
-                        <p className="font-semibold">{item.name}</p>
-                        <p className="font-normal text-[12px]">
-                          {item.username}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            <div className="sr-only" role="status" aria-live="polite">
+              {searchStatusMessage}
+            </div>
+            {renderSearchResults(() => {
+              setIsSearchInputOnFocus(false);
+              setIsSearchBarMobileOpen(false);
+            })}
           </div>
         )}
       </div>
       {isFeedbackFormOpen && (
-        <div className="absolute w-[105%] h-screen flex bg-white/30 backdrop-blur-sm justify-center py-5">
+        <div
+          ref={feedbackFormDialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Create feedback"
+          className="absolute w-[105%] h-screen flex bg-white/30 backdrop-blur-sm justify-center py-5"
+        >
           <div
             className={`absolute ${isClosingFeedbackForm === true ? "close-feedback-form" : ""} open-feedback-form w-[100%] max-w-[700px] h-full my-auto flex flex-col items-center pt-5 pb-10 overflow-auto small-scroll dark-scroll`}
             style={{
@@ -488,7 +546,7 @@ const Navbar = () => {
           </div>
         </div>
       )}
-    </div>
+    </header>
   );
 };
 

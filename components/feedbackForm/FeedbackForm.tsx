@@ -90,6 +90,7 @@ const FeedbackForm = ({
   const formRef = useRef<HTMLFormElement>(null);
   const [currentStep, setCurrentStep] = useState(1);
   const [isPopUpFeedbackFormOpen, setIsPopUpFeedbackFormOpen] = useState(false);
+  const [formStatusMessage, setFormStatusMessage] = useState("");
   //   const [isProcessing, setIsProcessing] = useState(false);
   const [trustScore, setTrustScore] = useState({
     feedbackType: 0,
@@ -212,6 +213,7 @@ const FeedbackForm = ({
         errorMessage = errors[firstField]?.message || "Feedback type";
         toast.dismiss();
         toast.error(`Invalid ${errorMessage}`);
+        setFormStatusMessage(`Invalid ${errorMessage}`);
       }
     }
   };
@@ -242,6 +244,9 @@ const FeedbackForm = ({
       className={`${isCreateFeedbackError != errorTypes.none ? "hidden" : ""} relative w-[95%] max-w-[700px] h-[750px] max-sm:h-[900px] min-h-max mt-20 mb-20 rounded-[45px] flex flex-col items-center bg-neutral border-b border-b-secondary drop-shadow-xl`}
       ref={formRef}
     >
+      <div className="sr-only" role="status" aria-live="assertive">
+        {formStatusMessage}
+      </div>
       {isPopUpFeedbackFormOpen && (
         <PopUpFormClose
           currentStep={currentStep}
@@ -251,8 +256,10 @@ const FeedbackForm = ({
           setIsFeedbackFormOpen={setIsFeedbackFormOpen}
         ></PopUpFormClose>
       )}
-      <div
-        className={`${currentStep >= 5 ? "hidden" : ""} min-w-[18px] w-[18px] min-h-[18px] h-[18px] border-2 border-secondary rounded-full flex justify-center items-center ml-auto mt-7 mr-7 opacity-50`}
+      <button
+        type="button"
+        aria-label="Close feedback form"
+        className={`${currentStep >= 5 ? "hidden" : ""} min-w-[24px] w-[24px] min-h-[24px] h-[24px] border-2 border-secondary rounded-full flex justify-center items-center ml-auto mt-7 mr-7 opacity-50`}
         onClick={() => setIsPopUpFeedbackFormOpen(true)}
       >
         <Image
@@ -260,9 +267,9 @@ const FeedbackForm = ({
           src={closeIcon}
           height={9}
           width={9}
-          alt={closeIcon}
+          alt=""
         ></Image>
-      </div>
+      </button>
       <div
         className={`flex flex-col w-full h-full items-center ${currentStep === 1 ? "gap-24 justify-center" : "gap-10"}`}
       >
@@ -274,9 +281,9 @@ const FeedbackForm = ({
           ></FeedbackFormHeader>
         )}
         {currentStep === 1 && (
-          <h1 className="font-SpaceGrotesk text-secondary font-semibold text-[30px] max-md:text-[20px] text-center">
+          <h2 className="font-SpaceGrotesk text-secondary font-semibold text-[30px] max-md:text-[20px] text-center">
             Choose How to Publish Your Feedback
-          </h1>
+          </h2>
         )}
         {currentStep === 1 && (
           <FeedbackTypeStep
@@ -372,7 +379,7 @@ const FeedbackForm = ({
             {currentStep <= lastStep - 1 && (
               <button
                 type="button"
-                className={`p-3 text-neutral font-bold font-SpaceGrotesk ${currentStep === 1 ? "w-[80%] mb-[20px]" : "max-sm:w-[48%]"} bg-primary border-2 border-primary rounded-md w-[130px] h-11 flex justify-center items-center`}
+                className={`p-3 text-neutral font-bold font-SpaceGrotesk ${currentStep === 1 ? "w-[80%] mb-[20px]" : "max-sm:w-[48%]"} bg-primaryStrong border-2 border-primaryStrong rounded-md w-[130px] h-11 flex justify-center items-center`}
                 onClick={handleStepValidation}
               >
                 {currentStep === 1 ? "Create a Public Feedback" : "NEXT"}
@@ -381,7 +388,7 @@ const FeedbackForm = ({
             {currentStep === lastStep && (
               <button
                 type="submit"
-                className={`bg-primary p-3 text-neutral font-bold w-[130px] h-11 flex justify-center items-center rounded-md max-sm:min-w-[49%]`}
+                className={`bg-primaryStrong p-3 text-neutral font-bold w-[130px] h-11 flex justify-center items-center rounded-md max-sm:min-w-[49%]`}
               >
                 PUBLISH
               </button>
@@ -406,6 +413,10 @@ const PopUpFormClose = ({
   setIsPopUpFeedbackFormOpen: (value: boolean) => void;
   setIsClosingFeedbackForm: (value: boolean) => void;
 }) => {
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    cancelButtonRef.current?.focus();
+  }, []);
   useEffect(() => {
     if (currentStep >= 5) {
       setCurrentStep(currentStep + 1);
@@ -418,20 +429,31 @@ const PopUpFormClose = ({
     }
   }, [currentStep]);
   return (
-    <div className="flex justify-center items-center absolute z-30 w-full h-full bg-white/30 backdrop-blur-sm rounded-[45px] mt-[2px]">
+    <div
+      className="flex justify-center items-center absolute z-30 w-full h-full bg-white/30 backdrop-blur-sm rounded-[45px] mt-[2px]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="close-feedback-form-title"
+    >
       <div className="flex justify-center items-center flex-col bg-secondary p-5 rounded-xl drop-shadow-xl PopUpFormClose">
-        <p className="font-semibold mb-4 text-white">
+        <p
+          id="close-feedback-form-title"
+          className="font-semibold mb-4 text-white"
+        >
           Are you sure you want to close this form?
         </p>
         <div className="flex w-full justify-between">
           <button
+            type="button"
+            ref={cancelButtonRef}
             className="w-[48%] font-SpaceGrotesk rounded-lg p-2 border border-white text-white bg-transparent"
             onClick={() => setIsPopUpFeedbackFormOpen(false)}
           >
             Cancel
           </button>
           <button
-            className="w-[48%] font-SpaceGrotesk rounded-lg p-2 border border-primary text-white bg-primary"
+            type="button"
+            className="w-[48%] font-SpaceGrotesk rounded-lg p-2 border border-primaryStrong text-white bg-primaryStrong"
             onClick={() => {
               setIsClosingFeedbackForm(true);
               setIsPopUpFeedbackFormOpen(false);
@@ -473,7 +495,7 @@ const FeedbackFormHeader = ({
                 src={PublicIcon}
                 height={25}
                 width={25}
-                alt={PublicIcon}
+                alt=""
               ></Image>
             </div>
             <p className="max-sm:hidden">Public Feedback</p>
@@ -487,7 +509,7 @@ const FeedbackFormHeader = ({
                 src={AnonymousIcon}
                 height={25}
                 width={25}
-                alt={AnonymousIcon}
+                alt=""
               ></Image>
             </div>
             <p className="max-sm:hidden">Anonymous Feedback</p>
@@ -566,7 +588,7 @@ const FeedbackFormHeader = ({
                   src={CheckMarkIcon}
                   height={25}
                   width={25}
-                  alt={CheckMarkIcon}
+                  alt=""
                 ></Image>
               </div>
             )}
@@ -575,42 +597,42 @@ const FeedbackFormHeader = ({
       </div>
       <div className="flex items-center justify-between max-sm:justify-center gap-3 w-[80%]">
         {currentStep === 2 ? (
-          <p className="bg-primary p-[6px] rounded-xl text-neutral font-SpaceGrotesk font-semibold text-[20px] max-sm:text-[15px] flex items-center gap-2 max-sm:min-w-full min-w-[284px]">
-            <span className="rounded-full bg-neutral text-primary w-[40px] h-[40px] text-center flex justify-center items-center text-[20px]">
+          <h2 className="bg-primaryStrong p-[6px] rounded-xl text-neutral font-SpaceGrotesk font-semibold text-[20px] max-sm:text-[15px] flex items-center gap-2 max-sm:min-w-full min-w-[284px]">
+            <span className="rounded-full bg-neutral text-primaryStrong w-[40px] h-[40px] text-center flex justify-center items-center text-[20px]">
               1
             </span>
             <span>Company information&apos;s</span>
-          </p>
+          </h2>
         ) : (
           <p
-            className={`${currentStep >= 3 ? "bg-primary" : "bg-secondary"} rounded-full w-10 h-10 min-w-10 min-h-10 text-neutral flex justify-center items-center font-semibold font-SpaceGrotesk text-[20px] max-sm:hidden`}
+            className={`${currentStep >= 3 ? "bg-primaryStrong" : "bg-secondary"} rounded-full w-10 h-10 min-w-10 min-h-10 text-neutral flex justify-center items-center font-semibold font-SpaceGrotesk text-[20px] max-sm:hidden`}
           >
             1
           </p>
         )}
         <div className="w-14 h-1 bg-secondary max-sm:hidden"></div>
         {currentStep === 3 ? (
-          <p className="bg-primary p-[6px] rounded-xl text-neutral font-SpaceGrotesk font-semibold text-[20px] max-sm:text-[15px] flex items-center gap-2 max-sm:min-w-full min-w-[284px]">
-            <span className="rounded-full bg-neutral text-primary w-[40px] h-[40px] text-center flex justify-center items-center text-[20px]">
+          <h2 className="bg-primaryStrong p-[6px] rounded-xl text-neutral font-SpaceGrotesk font-semibold text-[20px] max-sm:text-[15px] flex items-center gap-2 max-sm:min-w-full min-w-[284px]">
+            <span className="rounded-full bg-neutral text-primaryStrong w-[40px] h-[40px] text-center flex justify-center items-center text-[20px]">
               2
             </span>
             <span>Job information&apos;s</span>
-          </p>
+          </h2>
         ) : (
           <p
-            className={`${currentStep >= 3 ? "bg-primary" : "bg-secondary"} rounded-full w-10 h-10 min-w-10 min-h-10 text-neutral flex justify-center items-center font-semibold font-SpaceGrotesk text-[20px] max-sm:hidden`}
+            className={`${currentStep >= 3 ? "bg-primaryStrong" : "bg-secondary"} rounded-full w-10 h-10 min-w-10 min-h-10 text-neutral flex justify-center items-center font-semibold font-SpaceGrotesk text-[20px] max-sm:hidden`}
           >
             2
           </p>
         )}
         <div className="w-14 h-1 bg-secondary max-sm:hidden"></div>
         {currentStep === 4 ? (
-          <p className="bg-primary p-[6px] rounded-xl text-neutral font-SpaceGrotesk font-semibold text-[20px] max-sm:text-[15px] flex items-center gap-2 max-sm:min-w-full min-w-[284px]">
-            <span className="rounded-full bg-neutral text-primary w-[40px] h-[40px] text-center flex justify-center items-center text-[20px]">
+          <h2 className="bg-primaryStrong p-[6px] rounded-xl text-neutral font-SpaceGrotesk font-semibold text-[20px] max-sm:text-[15px] flex items-center gap-2 max-sm:min-w-full min-w-[284px]">
+            <span className="rounded-full bg-neutral text-primaryStrong w-[40px] h-[40px] text-center flex justify-center items-center text-[20px]">
               3
             </span>
             <span>Job feedback</span>
-          </p>
+          </h2>
         ) : (
           <p className="rounded-full bg-secondary w-10 h-10 min-w-10 min-h-10 text-neutral flex justify-center items-center font-semibold font-SpaceGrotesk text-[20px] max-sm:hidden">
             3
@@ -709,9 +731,9 @@ const MinimalPreviewFeedback = ({
 
   return (
     <div className="flex flex-col w-[50%] min-h-[390px] h-full items-center justify-center">
-      <h1 className="font-SpaceGrotesk text-secondary font-semibold text-[30px] max-md:text-[20px] text-center">
+      <h2 className="font-SpaceGrotesk text-secondary font-semibold text-[30px] max-md:text-[20px] text-center">
         Thank you for sharing your feedback!
-      </h1>
+      </h2>
       <div className="bg-secondary h-[395px] transition-transform duration-300 hover:scale-105 shadow-2xl w-full text-neutral my-[30px] p-5 rounded-xl flex flex-col items-center gap-[30px]">
         {feedback.id === "" ? (
           <MinimalPreviewFeedbackSkeleton></MinimalPreviewFeedbackSkeleton>
@@ -764,11 +786,7 @@ const MinimalPreviewFeedback = ({
                       }
                       height={15}
                       width={15}
-                      alt={
-                        feedback.feedbackType === "Publicly"
-                          ? PublicIconMinimal
-                          : AnonymousIconMinimal
-                      }
+                      alt=""
                     ></Image>
                   </div>
                   <p className="text-[10px]">{feedback.feedbackType}</p>
@@ -781,7 +799,7 @@ const MinimalPreviewFeedback = ({
                 src={feedback.companyLogo}
                 height={150}
                 width={150}
-                alt={feedback.companyLogo}
+                alt={`${feedback.companyName} logo`}
               ></Image>
               <div className="flex flex-col items-center">
                 <p className="font-semibold text-[20px]">
@@ -804,17 +822,20 @@ const MinimalPreviewFeedback = ({
                       onClick={(e) => {
                         item.onclick(e);
                       }}
-                      className={`p-1 w-[32px] relative h-[32px] justify-center  rounded-md bg-neutral flex items-center gap-1 text-secondary`}
+                      aria-label={
+                        item.text === "Edit" ? "Edit, coming soon" : item.text
+                      }
+                      className={`p-1 min-w-[32px] w-[32px] relative min-h-[32px] h-[32px] justify-center  rounded-md bg-neutral flex items-center gap-1 text-secondary`}
                     >
                       <Image
                         className="min-w-[20px]"
                         src={item.icon}
                         height={20}
                         width={20}
-                        alt={item.icon}
+                        alt=""
                       ></Image>
                       {item.text === "Edit" && (
-                        <div className="p-1 bg-primary text-neutral absolute rounded-md text-[7px] left-2 top-5">
+                        <div className="px-1 py-0.5 bg-primaryStrong text-neutral absolute rounded-md text-[11px] leading-none left-1 top-5">
                           SOON
                         </div>
                       )}

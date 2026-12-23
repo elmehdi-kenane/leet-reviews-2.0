@@ -1,5 +1,7 @@
 import Image from "next/image";
+import Link from "next/link";
 import CustomizedTooltip from "./CustomizedTooltip";
+import { useModalFocus } from "@/hooks/useModalFocus";
 import linkedInIcon from "@/public/LInkedInIcon.svg";
 import CompanyCityIcon from "@/public/CompanyCityIcon.svg";
 import ContractTypeIcon from "@/public/ContractTypeIcon.svg";
@@ -135,11 +137,30 @@ export const FeedbackCard = ({ feedback }: { feedback: FeedbackInterface }) => {
   const [PreviewFeedbackCardPosition, setPreviewFeedbackCardPosition] =
     useState({ top: 0, left: 0 });
   const PreviewFeedbackCardRef = useRef<HTMLDivElement>(null);
+  const expandTriggerRef = useRef<HTMLButtonElement>(null);
+  const expandedDialogRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+
+  useModalFocus({
+    isOpen: isExpandFeedbackCard,
+    containerRef: expandedDialogRef,
+    onClose: () => {
+      router.push("/home");
+      setIsExpandFeedbackCard(false);
+    },
+    restoreFocusRef: expandTriggerRef,
+  });
 
   return (
     <div className="h-max w-full max-md:w-[90%] flex justify-center">
       {isExpandFeedbackCard === true && (
-        <div className="absolute font-SpaceGrotesk h-full min-w-[100%] top-0 z-[151] bg-white/50 backdrop-blur-xl flex justify-center">
+        <div
+          ref={expandedDialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`feedback-dialog-title-${feedback.id}`}
+          className="absolute font-SpaceGrotesk h-full min-w-[100%] top-0 z-[151] bg-white/50 backdrop-blur-xl flex justify-center"
+        >
           <div className="max-w-[860px] w-full flex justify-center h-full items-start overflow-auto">
             <PreviewFeedbackCard
               isSaved={isSaved}
@@ -168,6 +189,7 @@ export const FeedbackCard = ({ feedback }: { feedback: FeedbackInterface }) => {
         PreviewFeedbackCardPosition={PreviewFeedbackCardPosition}
         isExpandFeedbackCard={false}
         PreviewFeedbackCardRef={PreviewFeedbackCardRef}
+        expandTriggerRef={expandTriggerRef}
         setPreviewFeedbackCardPosition={setPreviewFeedbackCardPosition}
         setIsExpandFeedbackCard={setIsExpandFeedbackCard}
         feedback={feedback}
@@ -189,6 +211,7 @@ const PreviewFeedbackCard = ({
   PreviewFeedbackCardPosition,
   votesCounter,
   PreviewFeedbackCardRef,
+  expandTriggerRef,
 }: {
   setPreviewFeedbackCardPosition: (position: {
     top: number;
@@ -205,6 +228,7 @@ const PreviewFeedbackCard = ({
   votesCounter: { up: number; down: number };
   feedback: FeedbackInterface;
   PreviewFeedbackCardRef: RefObject<HTMLDivElement>;
+  expandTriggerRef?: RefObject<HTMLButtonElement>;
 }) => {
   const [isCommentBtnHovered, setIsCommentBtnHovered] = useState(false);
   const [isProfileHovering, setIsProfileHovering] = useState(false);
@@ -225,12 +249,40 @@ const PreviewFeedbackCard = ({
 
   const circleRadius = 15;
 
-  const employmentDetails: employmentDetailInterface[] = [
-    { icon: WorkLocationIcon, text: feedback.workingType },
-    { icon: ContractTypeIcon, text: feedback.contractType },
-    { icon: CompanyCityIcon, text: feedback.companyLocation },
-    { icon: ProgressCheckIcon, text: feedback.jobProgressType },
+  const employmentDetails: (employmentDetailInterface & { label: string })[] = [
+    {
+      icon: WorkLocationIcon,
+      text: feedback.workingType,
+      label: "Working type",
+    },
+    {
+      icon: ContractTypeIcon,
+      text: feedback.contractType,
+      label: "Contract type",
+    },
+    {
+      icon: CompanyCityIcon,
+      text: feedback.companyLocation,
+      label: "Company location",
+    },
+    {
+      icon: ProgressCheckIcon,
+      text: feedback.jobProgressType,
+      label: "Job progress",
+    },
   ];
+
+  const linkedAccount = accountsArr.find(
+    (acc) => acc.provider === feedback.author.accountDisplayedWithFeedbacks,
+  );
+  const linkedAccountName =
+    linkedAccount?.provider === "linkedIn"
+      ? "LinkedIn"
+      : linkedAccount?.provider === "fortyTwo"
+        ? "42"
+        : linkedAccount?.provider === "github"
+          ? "GitHub"
+          : "linked account";
 
   const ExpandedPreviewFeedbackCardRef = useRef<HTMLDivElement>(null);
 
@@ -347,12 +399,25 @@ const PreviewFeedbackCard = ({
       }}
       className={`flex font-SpaceGrotesk ${isExpandFeedbackCard === true ? "expand-height z-[101] mt-[110px] mb-[100px]" : "cursor-pointer"} bg-neutral flex-col p-10 max-md:p-5 max-sm:px-[15px] max-sm:py-[15px] rounded-[16px] mb-[50px] w-[100%] max-w-[850px] max-md:h-max shadow-lg font-inter text-[#00224D] gap-[10px] ${isExpandFeedbackCard !== true ? "transition-shadow duration-300 hover:shadow-2xl" : ""} ${isUnExpandingFeedbackCard === true ? "un-expand-height" : ""}`}
     >
+      {!isExpandFeedbackCard && (
+        <button
+          type="button"
+          ref={expandTriggerRef}
+          className="sr-only"
+          onClick={(e) => {
+            e.stopPropagation();
+            openExpandedFeedbackCard(e, false);
+          }}
+        >
+          View feedback for {feedback.companyName}
+        </button>
+      )}
       <div className="flex justify-between gap-[10px] max-md:flex-col items-center">
         <div className="flex max-sm:flex-col justify-center items-center gap-4 h-max min-h-[110px]">
           <div className="flex justify-start items-end rounded-full select-none">
             <Image
               src={feedback.companyLogo}
-              alt={feedback.companyLogo}
+              alt={`${feedback.companyName} logo`}
               width={125}
               height={125}
               className="rounded-full min-w-[125px] min-h-[125px] max-w-[125px] max-h-[125px] border-2 border-secondary"
@@ -369,7 +434,7 @@ const PreviewFeedbackCard = ({
               >
                 <Image
                   src={getExperienceRateIcon(feedback.experienceRate)}
-                  alt={getExperienceRateIcon(feedback.experienceRate)}
+                  alt={`${getExperienceRateText(feedback.experienceRate)} experience`}
                   width={20}
                   height={20}
                   className="ml-[5px] mb-[-25px] relative z-[9]"
@@ -393,18 +458,31 @@ const PreviewFeedbackCard = ({
           </div>
           <div className="flex flex-col h-full w-full max-sm:items-center justify-center">
             <div className="font-bold text-2xl max-lg:text-lg flex gap-1 items-center">
-              <p className="max-md:text-center">{feedback.companyName}</p>
+              <h2
+                id={
+                  isExpandFeedbackCard
+                    ? `feedback-dialog-title-${feedback.id}`
+                    : undefined
+                }
+                className="max-md:text-center"
+              >
+                {feedback.companyName}
+              </h2>
               {feedback.companyLinkedIn !== "" &&
                 feedback.companyLinkedIn !== null && (
                   <a
                     href={feedback.companyLinkedIn}
                     target="_blank"
+                    rel="noopener noreferrer"
                     className="min-w-[25px] select-none"
                     onClick={(e) => {
                       e.stopPropagation();
                     }}
                   >
                     <Image src={linkedInIcon} alt="" width={25} height={25} />
+                    <span className="sr-only">
+                      {feedback.companyName} on LinkedIn, opens in a new tab
+                    </span>
                   </a>
                 )}
             </div>
@@ -415,7 +493,10 @@ const PreviewFeedbackCard = ({
         </div>
         <div className="flex items-center flex-wrap justify-center lg:justify-between max-sm:justify-center min-w-[300px] bg-secondary rounded-xl max-w-[300px] lg:w-[300px] max-md:min-w-full max-sm:w-full max-sm:gap-[5px] h-max font-medium mb-auto">
           {employmentDetails.map(
-            (employmentDetail: employmentDetailInterface, index: number) => {
+            (
+              employmentDetail: employmentDetailInterface & { label: string },
+              index: number,
+            ) => {
               return (
                 <div
                   key={index}
@@ -425,7 +506,7 @@ const PreviewFeedbackCard = ({
                     <Image
                       src={employmentDetail.icon}
                       className="select-none"
-                      alt={employmentDetail.icon}
+                      alt=""
                       width={`${
                         employmentDetail.icon === ContractTypeIcon ? 17 : 20
                       }`}
@@ -433,6 +514,7 @@ const PreviewFeedbackCard = ({
                         employmentDetail.icon === ContractTypeIcon ? 17 : 20
                       }`}
                     />
+                    <span className="sr-only">{employmentDetail.label}: </span>
                   </div>
                   {employmentDetail.icon === CompanyCityIcon &&
                   isExpandFeedbackCard === true ? (
@@ -459,48 +541,47 @@ const PreviewFeedbackCard = ({
       {feedback.authorComment !== "" && feedback.authorComment !== null ? (
         <div className="flex justify-between items-start flex-col">
           <div className="flex items-center gap-1">
-            <div
-              className={`border-2 ${feedback.feedbackType === "Publicly" && isProfileHovering === true ? "border-primary cursor-pointer" : "border-secondary"} flex justify-center items-center mb-[10px] rounded-full w-[44px] h-[44px] relative z-[9] bg-neutral`}
-              onClick={(e) => {
-                if (feedback.feedbackType === "Publicly") {
-                  e.stopPropagation();
-                  router.push(`/profile?userId=${feedback.author.id}`);
-                }
-              }}
-              onMouseEnter={() => setIsProfileHovering(true)}
-              onMouseLeave={() => setIsProfileHovering(false)}
-            >
-              <Image
-                src={
-                  feedback.feedbackType === "Publicly"
-                    ? feedback.author.avatar
-                    : AnonymousIcon
-                }
-                alt={
-                  feedback.feedbackType === "Publicly"
-                    ? feedback.author.avatar
-                    : AnonymousIcon
-                }
-                width={feedback.feedbackType === "Publicly" ? 40 : 30}
-                height={feedback.feedbackType === "Publicly" ? 40 : 30}
-                className={`rounded-full select-none max-w-[${feedback.feedbackType === "Publicly" ? 40 : 30}px] max-h-[${feedback.feedbackType === "Publicly" ? 40 : 30}px] w-[${feedback.feedbackType === "Publicly" ? 40 : 30}] h-[${feedback.feedbackType === "Publicly" ? 40 : 30}]`}
-              />
-            </div>
-            <p
-              className={`mb-[15px] font-semibold ${feedback.feedbackType === "Publicly" && isProfileHovering === true ? "text-primary cursor-pointer" : ""}`}
-              onMouseEnter={() => setIsProfileHovering(true)}
-              onMouseLeave={() => setIsProfileHovering(false)}
-              onClick={(e) => {
-                if (feedback.feedbackType === "Publicly") {
-                  e.stopPropagation();
-                  router.push(`/profile?userId=${feedback.author.id}`);
-                }
-              }}
-            >
-              {feedback.feedbackType === "Publicly"
-                ? feedback.author.name
-                : "Anonymous Author"}
-            </p>
+            {feedback.feedbackType === "Publicly" ? (
+              <Link
+                href={`/profile?userId=${feedback.author.id}`}
+                className={`border-2 ${isProfileHovering === true ? "border-primary" : "border-secondary"} flex justify-center items-center mb-[10px] rounded-full w-[44px] h-[44px] relative z-[9] bg-neutral`}
+                onClick={(e) => e.stopPropagation()}
+                onMouseEnter={() => setIsProfileHovering(true)}
+                onMouseLeave={() => setIsProfileHovering(false)}
+                aria-label={`View ${feedback.author.name}'s profile`}
+              >
+                <Image
+                  src={feedback.author.avatar}
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="rounded-full select-none max-w-[40px] max-h-[40px]"
+                />
+              </Link>
+            ) : (
+              <div className="border-2 border-secondary flex justify-center items-center mb-[10px] rounded-full w-[44px] h-[44px] relative z-[9] bg-neutral">
+                <Image
+                  src={AnonymousIcon}
+                  alt=""
+                  width={30}
+                  height={30}
+                  className="rounded-full select-none max-w-[30px] max-h-[30px]"
+                />
+              </div>
+            )}
+            {feedback.feedbackType === "Publicly" ? (
+              <Link
+                href={`/profile?userId=${feedback.author.id}`}
+                className={`mb-[15px] font-semibold ${isProfileHovering === true ? "text-primaryStrong" : ""}`}
+                onMouseEnter={() => setIsProfileHovering(true)}
+                onMouseLeave={() => setIsProfileHovering(false)}
+                onClick={(e) => e.stopPropagation()}
+              >
+                {feedback.author.name}
+              </Link>
+            ) : (
+              <p className="mb-[15px] font-semibold">Anonymous Author</p>
+            )}
           </div>
           <div className="border-2 border-secondary p-2 rounded-2xl rounded-tl-none w-[98%] mt-[-20px] relative self-end max-lg:text-xs max-sm:text-[9px] max-sm:leading-[12px] flex items-center min-h-[60px]">
             <p
@@ -514,29 +595,23 @@ const PreviewFeedbackCard = ({
                   <a
                     href={feedback.author.linkedAccountProfileUrl}
                     className="bg-[#00224D] rounded-full w-[35px] h-[35px] flex justify-center items-center"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     onClick={(e) => {
                       e.stopPropagation();
                     }}
                   >
                     <Image
-                      src={
-                        accountsArr.find(
-                          (acc) =>
-                            acc.provider ===
-                            feedback.author.accountDisplayedWithFeedbacks,
-                        )?.avatar || ""
-                      }
+                      src={linkedAccount?.avatar || ""}
                       className="select-none"
-                      alt={
-                        accountsArr.find(
-                          (acc) =>
-                            acc.provider ===
-                            feedback.author.accountDisplayedWithFeedbacks,
-                        )?.avatar || ""
-                      }
+                      alt=""
                       width={20}
                       height={20}
                     />
+                    <span className="sr-only">
+                      {feedback.author.name} on {linkedAccountName}, opens in a
+                      new tab
+                    </span>
                   </a>
                 </div>
               )}
@@ -545,48 +620,47 @@ const PreviewFeedbackCard = ({
       ) : (
         <div className="flex border-2 border-[#00224D] rounded-2xl justify-between items-center mt-[24px] p-2 gap-[5px]">
           <div className="flex items-center gap-2">
-            <div
-              className={`border-2 ${feedback.feedbackType === "Publicly" && isProfileHovering === true ? "border-primary cursor-pointer" : "border-secondary"} w-[44px] h-[44px] flex justify-center items-center rounded-full`}
-              onClick={(e) => {
-                if (feedback.feedbackType === "Publicly") {
-                  e.stopPropagation();
-                  router.push(`/profile?userId=${feedback.author.id}`);
-                }
-              }}
-              onMouseEnter={() => setIsProfileHovering(true)}
-              onMouseLeave={() => setIsProfileHovering(false)}
-            >
-              <Image
-                src={
-                  feedback.feedbackType === "Publicly"
-                    ? feedback.author.avatar
-                    : AnonymousIcon
-                }
-                alt={
-                  feedback.feedbackType === "Publicly"
-                    ? feedback.author.avatar
-                    : AnonymousIcon
-                }
-                width={feedback.feedbackType === "Publicly" ? 40 : 30}
-                height={feedback.feedbackType === "Publicly" ? 40 : 30}
-                className={`rounded-full select-none max-w-[${feedback.feedbackType === "Publicly" ? 40 : 30}px] max-h-[${feedback.feedbackType === "Publicly" ? 40 : 30}px] w-[${feedback.feedbackType === "Publicly" ? 40 : 30}] h-[${feedback.feedbackType === "Publicly" ? 40 : 30}]`}
-              />
-            </div>
-            <p
-              className={`font-semibold ${feedback.feedbackType === "Publicly" && isProfileHovering === true ? "text-primary cursor-pointer" : ""}`}
-              onClick={(e) => {
-                if (feedback.feedbackType === "Publicly") {
-                  e.stopPropagation();
-                  router.push(`/profile?userId=${feedback.author.id}`);
-                }
-              }}
-              onMouseEnter={() => setIsProfileHovering(true)}
-              onMouseLeave={() => setIsProfileHovering(false)}
-            >
-              {feedback.feedbackType === "Publicly"
-                ? feedback.author.name
-                : "Anonymous Author"}
-            </p>
+            {feedback.feedbackType === "Publicly" ? (
+              <Link
+                href={`/profile?userId=${feedback.author.id}`}
+                className={`border-2 ${isProfileHovering === true ? "border-primary" : "border-secondary"} w-[44px] h-[44px] flex justify-center items-center rounded-full`}
+                onClick={(e) => e.stopPropagation()}
+                onMouseEnter={() => setIsProfileHovering(true)}
+                onMouseLeave={() => setIsProfileHovering(false)}
+                aria-label={`View ${feedback.author.name}'s profile`}
+              >
+                <Image
+                  src={feedback.author.avatar}
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="rounded-full select-none max-w-[40px] max-h-[40px]"
+                />
+              </Link>
+            ) : (
+              <div className="border-2 border-secondary w-[44px] h-[44px] flex justify-center items-center rounded-full">
+                <Image
+                  src={AnonymousIcon}
+                  alt=""
+                  width={30}
+                  height={30}
+                  className="rounded-full select-none max-w-[30px] max-h-[30px]"
+                />
+              </div>
+            )}
+            {feedback.feedbackType === "Publicly" ? (
+              <Link
+                href={`/profile?userId=${feedback.author.id}`}
+                className={`font-semibold ${isProfileHovering === true ? "text-primaryStrong" : ""}`}
+                onClick={(e) => e.stopPropagation()}
+                onMouseEnter={() => setIsProfileHovering(true)}
+                onMouseLeave={() => setIsProfileHovering(false)}
+              >
+                {feedback.author.name}
+              </Link>
+            ) : (
+              <p className="font-semibold">Anonymous Author</p>
+            )}
           </div>
           {feedback.feedbackType === "Publicly" &&
             feedback.author.linkedAccountProfileUrl !== "" && (
@@ -594,30 +668,23 @@ const PreviewFeedbackCard = ({
                 <a
                   href={feedback.author.linkedAccountProfileUrl}
                   className="bg-[#00224D] rounded-full w-[35px] h-[35px] flex justify-center items-center"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   onClick={(e) => {
                     e.stopPropagation();
-                    router.push(``);
                   }}
                 >
                   <Image
-                    src={
-                      accountsArr.find(
-                        (acc) =>
-                          acc.provider ===
-                          feedback.author.accountDisplayedWithFeedbacks,
-                      )?.avatar || ""
-                    }
+                    src={linkedAccount?.avatar || ""}
                     className="select-none"
-                    alt={
-                      accountsArr.find(
-                        (acc) =>
-                          acc.provider ===
-                          feedback.author.accountDisplayedWithFeedbacks,
-                      )?.avatar || ""
-                    }
+                    alt=""
                     width={20}
                     height={20}
                   />
+                  <span className="sr-only">
+                    {feedback.author.name} on {linkedAccountName}, opens in a
+                    new tab
+                  </span>
                 </a>
               </div>
             )}
@@ -655,7 +722,14 @@ const PreviewFeedbackCard = ({
         >
           <div className="h-[44px] cursor-pointer select-none flex flex-col justify-center w-[100px]">
             <p className="text-sm">trust score</p>
-            <div className="h-[8px] w-full border border-secondary rounded-full flex items-center py-1">
+            <div
+              className="h-[8px] w-full border border-secondary rounded-full flex items-center py-1"
+              role="meter"
+              aria-label="Trust score"
+              aria-valuemin={0}
+              aria-valuemax={10}
+              aria-valuenow={feedback.trustScore}
+            >
               <div
                 className={`h-[8px] bg-secondary rounded-full`}
                 style={{ width: `${feedback.trustScore * 10}%` }}
@@ -678,7 +752,10 @@ const PreviewFeedbackCard = ({
           {isExpandFeedbackCard === true && (
             <div className="flex gap-2">
               <button
-                className={`rounded-xl h-[38px] px-2 w-[38px] select-none border-[2px] border-[#41B06E] flex justify-center items-center`}
+                type="button"
+                aria-pressed={isSaved}
+                aria-label={isSaved ? "Unsave feedback" : "Save feedback"}
+                className={`rounded-xl h-[38px] px-2 min-w-[38px] w-[38px] select-none border-[2px] border-[#41B06E] flex justify-center items-center`}
                 onClick={(e) => {
                   e.stopPropagation();
                   setIsSaved(!isSaved);
@@ -699,14 +776,16 @@ const PreviewFeedbackCard = ({
               >
                 <Image
                   src={isSaved === true ? saveFilledIcon : saveIcon}
-                  alt={isSaved === true ? saveFilledIcon : saveIcon}
+                  alt=""
                   width={11}
                   height={11}
                   className={`${isVoteBtnClicked.save === true ? "click-animation" : ""}`}
                 />
               </button>
               <button
-                className={`rounded-xl h-[38px] px-2 w-[38px] select-none border-[2px] border-[#41B06E] flex justify-center items-center`}
+                type="button"
+                aria-label="Copy feedback link"
+                className={`rounded-xl h-[38px] px-2 min-w-[38px] w-[38px] select-none border-[2px] border-[#41B06E] flex justify-center items-center`}
                 onClick={(e) => {
                   e.stopPropagation();
                   navigator.clipboard.writeText(
@@ -716,13 +795,20 @@ const PreviewFeedbackCard = ({
                   toast.success("feedback link copied!");
                 }}
               >
-                <Image src={link} alt={link} width={20} height={20} />
+                <Image src={link} alt="" width={20} height={20} />
               </button>
             </div>
           )}
           <div className="flex border-[2px] border-[#41B06E] gap-2 px-2 rounded-xl h-[38px] items-center">
             <button
-              className={`h-[38px] flex justify-center items-center `}
+              type="button"
+              aria-pressed={SelectedVote === vote.UP}
+              aria-label={
+                SelectedVote === vote.UP
+                  ? `Remove upvote, ${votesCounter.up} upvotes`
+                  : `Upvote, ${votesCounter.up} upvotes`
+              }
+              className={`min-w-[38px] min-h-[38px] h-[38px] flex justify-center items-center px-1`}
               onClick={(e) => {
                 e.stopPropagation();
                 setIsVoteBtnClicked({ save: false, up: true, down: false });
@@ -759,17 +845,24 @@ const PreviewFeedbackCard = ({
             >
               <Image
                 src={SelectedVote === vote.UP ? arrowUpFilled : arrowUp}
-                alt={SelectedVote === vote.UP ? arrowUpFilled : arrowUp}
+                alt=""
                 width={20}
                 height={20}
                 className={`${isVoteBtnClicked.up === true ? "click-animation" : ""} select-none`}
               />
               {isExpandFeedbackCard === true && (
-                <p className="text-primary">{votesCounter.up}</p>
+                <p className="text-primaryStrong">{votesCounter.up}</p>
               )}
             </button>
             <button
-              className={`h-[38px] flex justify-center items-center `}
+              type="button"
+              aria-pressed={SelectedVote === vote.DOWN}
+              aria-label={
+                SelectedVote === vote.DOWN
+                  ? `Remove downvote, ${votesCounter.down} downvotes`
+                  : `Downvote, ${votesCounter.down} downvotes`
+              }
+              className={`min-w-[38px] min-h-[38px] h-[38px] flex justify-center items-center px-1`}
               onClick={(e) => {
                 e.stopPropagation();
                 setIsVoteBtnClicked({ save: false, up: false, down: true });
@@ -806,29 +899,31 @@ const PreviewFeedbackCard = ({
             >
               <Image
                 src={SelectedVote === vote.DOWN ? arrowDownFilled : arrowDown}
-                alt={SelectedVote === vote.DOWN ? arrowDownFilled : arrowDown}
+                alt=""
                 width={20}
                 height={20}
                 className={`${isVoteBtnClicked.down === true ? "click-animation" : ""} select-none`}
               />
               {isExpandFeedbackCard === true && (
-                <p className="text-primary">{votesCounter.down}</p>
+                <p className="text-primaryStrong">{votesCounter.down}</p>
               )}
             </button>
           </div>
           {!isExpandFeedbackCard && (
             <button
+              type="button"
+              aria-label={`Comment on ${feedback.companyName} feedback`}
               onMouseEnter={() => setIsCommentBtnHovered(true)}
               onClick={(e) => {
                 openExpandedFeedbackCard(e, true);
                 e.stopPropagation();
               }}
               onMouseLeave={() => setIsCommentBtnHovered(false)}
-              className="text-[#41B06E] select-none items-center flex item hover:bg-[#41B06E] hover:text-neutral s-center gap-[3px] border-[2px] border-[#41B06E] rounded-xl p-2 h-max"
+              className="text-primaryStrong select-none items-center flex item hover:bg-primaryStrong hover:text-neutral s-center gap-[3px] border-[2px] border-[#41B06E] rounded-xl p-2 min-w-[38px] min-h-[38px] h-max"
             >
               <Image
                 src={`${isCommentBtnHovered ? "/CommentIconLight.svg" : "/CommentIcon.svg"}`}
-                alt="CommentIcon.svg"
+                alt=""
                 width={20}
                 height={20}
               />
@@ -852,16 +947,24 @@ const PreviewFeedbackCard = ({
             ) : (
               <>
                 <div className="flex items-center justify-end gap-1 mt-2 ml-auto w-max z-50 text-sm">
-                  <p>order by:</p>
-                  <div className="flex gap-1">
+                  <p id={`comment-order-${feedback.id}`}>order by:</p>
+                  <div
+                    className="flex gap-1"
+                    role="group"
+                    aria-labelledby={`comment-order-${feedback.id}`}
+                  >
                     <button
+                      type="button"
+                      aria-pressed={isOrderByRecent === true}
                       onClick={() => setIsOrderByRecent(true)}
                       className={`${isOrderByRecent === true ? "underline" : ""} font-semibold`}
                     >
                       Most Recent
                     </button>
-                    <p>•</p>
+                    <p aria-hidden="true">•</p>
                     <button
+                      type="button"
+                      aria-pressed={isOrderByRecent === false}
                       onClick={() => setIsOrderByRecent(false)}
                       className={`${isOrderByRecent === false ? "underline" : ""} font-semibold`}
                     >
@@ -890,6 +993,7 @@ const PreviewFeedbackCard = ({
       {isExpandFeedbackCard && !isUnExpandingFeedbackCard && (
         <div className="w-full flex absolute top-[910px] left-[1px] justify-between">
           <button
+            type="button"
             className="p-3 bg-secondary text-neutral rounded-xl font-semibold w-max flex gap-2"
             onClick={(e) => {
               closeExpandedFeedbackCard(e);
@@ -899,17 +1003,21 @@ const PreviewFeedbackCard = ({
             <p>Back</p>
             <Image
               src={"/back-to-home.svg"}
-              alt={"/back-to-home.svg"}
+              alt=""
               width={25}
               height={25}
               className="rounded-full min-w-[25px] min-h-[25px] max-w-[25px] max-h-[25px]"
             />
           </button>
-          <button className="p-3 bg-secondary text-neutral rounded-xl font-semibold w-max flex gap-2">
+          <button
+            type="button"
+            disabled
+            className="p-3 bg-secondary text-neutral rounded-xl font-semibold w-max flex gap-2"
+          >
             <p>Report feedback</p>
-            <div className="p-1 bg-primary text-neutral absolute rounded-md text-[10px] right-2 top-9">
+            <span className="p-1 bg-primaryStrong text-neutral absolute rounded-md text-[10px] right-2 top-9">
               SOON
-            </div>
+            </span>
           </button>
         </div>
       )}
@@ -918,43 +1026,39 @@ const PreviewFeedbackCard = ({
 };
 
 const Comment = ({ comment }: { comment: commentInterface }) => {
-  const router = useRouter();
   const [isProfileHovering, setIsProfileHovering] = useState(false);
   return (
     <div className="flex justify-between items-start flex-col w-[99%]">
       <div className="flex items-center gap-1">
-        <div
+        <Link
+          href={`/profile?userId=${comment.authorId}`}
           onMouseEnter={() => setIsProfileHovering(true)}
           onMouseLeave={() => setIsProfileHovering(false)}
-          className={`border-2 ${isProfileHovering === true ? "border-primary cursor-pointer" : "border-secondary"} flex justify-center items-center mb-1 rounded-full w-[33px] h-[33px] relative z-[9] bg-neutral`}
+          className={`border-2 ${isProfileHovering === true ? "border-primary" : "border-secondary"} flex justify-center items-center mb-1 rounded-full w-[33px] h-[33px] relative z-[9] bg-neutral`}
           onClick={(e) => {
-            // if (feedbackType === "Publicly") {
             e.stopPropagation();
-            router.push(`/profile?userId=${comment.authorId}`);
-            // }
           }}
+          aria-label={`View ${comment.author.name}'s profile`}
         >
           <Image
             src={comment.author.avatar}
-            alt={comment.author.avatar}
+            alt=""
             width={30}
             height={30}
-            className={`rounded-full select-none max-w-[${30}px] max-h-[${30}px] w-[${30}] h-[${30}]`}
+            className="rounded-full select-none max-w-[30px] max-h-[30px]"
           />
-        </div>
-        <p
+        </Link>
+        <Link
+          href={`/profile?userId=${comment.authorId}`}
           onClick={(e) => {
-            // if (feedbackType === "Publicly") {
             e.stopPropagation();
-            router.push(`/profile?userId=${comment.authorId}`);
-            // }
           }}
-          className={`mb-[20px] ${isProfileHovering === true ? "text-primary cursor-pointer" : "text-secondary"} font-semibold text-sm`}
+          className={`mb-[20px] ${isProfileHovering === true ? "text-primaryStrong" : "text-secondary"} font-semibold text-sm`}
           onMouseEnter={() => setIsProfileHovering(true)}
           onMouseLeave={() => setIsProfileHovering(false)}
         >
           {comment.author.name}
-        </p>
+        </Link>
       </div>
       <div className="border border-secondary p-2 rounded-2xl w-[98%] mt-[-20px] relative self-end max-lg:text-xs max-sm:text-[9px] max-sm:leading-[12px] flex items-center h-[60px]">
         <p className="overflow-auto w-full h-full font-Inter text-sm">
@@ -985,9 +1089,11 @@ const CommentTextArea = ({ feedback }: { feedback: FeedbackInterface }) => {
     }
   }, [isCommentAreaFocusedParam]);
 
+  const [commentStatus, setCommentStatus] = useState("");
   const createComment = async (feedbackId: string, text: string) => {
     try {
       toast.loading("Posting...");
+      setCommentStatus("Posting comment");
       setIsCommentAdding(true);
       setCommentText("");
       const response = await fetch(
@@ -999,6 +1105,7 @@ const CommentTextArea = ({ feedback }: { feedback: FeedbackInterface }) => {
       const data = await response.json();
       toast.dismiss();
       toast.success("comment added!");
+      setCommentStatus("Comment added");
       setIsCommentAdding(false);
       userContext.setFeedbacks((prevFeedbacks: FeedbackInterface[]) => {
         const updatedFeedbacks: FeedbackInterface[] = prevFeedbacks.map(
@@ -1015,28 +1122,46 @@ const CommentTextArea = ({ feedback }: { feedback: FeedbackInterface }) => {
       });
     } catch (error) {
       console.error("Error", error);
+      toast.dismiss();
+      toast.error("Comment could not be posted.");
+      setCommentStatus("Comment could not be posted.");
+      setIsCommentAdding(false);
     }
   };
   const textareaMaxLength = 300;
+  const commentFieldId = `comment-text-${feedback.id}`;
   return (
-    <div className="flex flex-col gap-2">
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (commentText !== "") createComment(feedback.id, commentText);
+      }}
+    >
+      <label htmlFor={commentFieldId} className="sr-only">
+        Write a comment
+      </label>
       <textarea
+        id={commentFieldId}
         disabled={isCommentAdding}
         ref={textareaRef}
-        className="bg-transparent border border-secondary w-full p-2 rounded-lg border-tl-0 focus:outline-primary min-h-[70px] max-h-[70px] font-Inter"
+        className="bg-transparent border border-secondary w-full p-2 rounded-lg border-tl-0 min-h-[70px] max-h-[70px] font-Inter"
         placeholder={`type your comment`}
         onChange={(e) => setCommentText(e.target.value)}
         maxLength={textareaMaxLength}
         value={commentText}
       ></textarea>
+      <div className="sr-only" role="status" aria-live="polite">
+        {commentStatus}
+      </div>
       <button
-        className={`${commentText === "" ? "bg-gray cursor-not-allowed" : "bg-primary"} p-2 text-neutral rounded-md ml-auto text-[12px]`}
-        onClick={() => {
-          if (commentText !== "") createComment(feedback.id, commentText);
-        }}
+        type="submit"
+        disabled={commentText === "" || isCommentAdding}
+        className={`${commentText === "" ? "bg-gray cursor-not-allowed" : "bg-primaryStrong"} p-2 text-neutral rounded-md ml-auto text-[12px]`}
       >
         comment
       </button>
-    </div>
+    </form>
   );
 };
